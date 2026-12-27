@@ -1,168 +1,92 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="Multi-Agent Orchestrator — Coordinator-driven hub-and-spoke AI execution graph powered by LangGraph.">
-    <meta name="theme-color" content="#0b0f19">
-    <title>Multi-Agent Orchestrator (Static Demo)</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <!-- Marked.js — Markdown renderer -->
-    <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
-    <!-- DOMPurify — XSS sanitizer (mandatory before innerHTML) -->
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
-    <link rel="stylesheet" href="./style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Agent Orchestrator · Live demo</title>
+<meta name="description" content="The Multi-Agent Orchestrator splits a goal into tasks, works out which task needs which, and lets workers do everything that can run at the same time.">
+<meta name="author" content="Mantavya Maan">
+<meta name="theme-color" content="#030305">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f3f4f6'/%3E%3Cstop offset='1' stop-color='%23d1d5db'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-family='Arial, sans-serif' font-size='30' font-weight='700' fill='%23000000' text-anchor='middle'%3EMM%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <!-- Animated background -->
-    <div class="bg-canvas" aria-hidden="true">
-        <div class="orb orb-1"></div>
-        <div class="orb orb-2"></div>
-        <div class="orb orb-3"></div>
-        <div class="grid-overlay"></div>
+<body id="top">
+<a class="skip" href="#panel">Skip to the controls</a>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="https://mantavyamaan.github.io/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg><span>MM</span><b>Portfolio</b></a>
+  <nav class="tools" style="--n:5" aria-label="Projects"><a href="https://mantavyamaan.github.io/Neural-Gateway/demo/">Gateway</a><a href="https://mantavyamaan.github.io/Atlas-Router/atlas_router.html">Atlas</a><a href="https://mantavyamaan.github.io/DocuMind-AI/static_demo/">DocuMind</a><a href="https://mantavyamaan.github.io/Multi-Agent-Orchestrator/demo/" aria-current="page">Agents</a><a href="https://mantavyamaan.github.io/Prompt_optimizer/docs/">Prompts</a></nav>
+  <a class="repo" href="https://github.com/mantavyamaan/Multi-Agent-Orchestrator">View the code</a>
+</div></header>
+<main>
+<section class="bench">
+  <div class="scene" id="scene"></div>
+  <div class="wrap cols">
+    <div class="stage">
+      <header id="words">
+        <p class="kind">Multi-Agent Orchestrator</p>
+        <h1 class="metal" data-t="Who does what, and when?">Who does what, and when?</h1>
+        <p class="verdict" id="verdict" aria-live="polite">Give it a goal. The planner splits it into tasks, the scheduler sends out every task that is ready, and the workers do them side by side.</p>
+      </header>
+      <div class="box" id="box"><div class="tag" id="n-planner"><b>Planner</b></div><div class="tag" id="n-scheduler"><b>Scheduler</b></div><div class="tag" id="n-finish"><b>Finish</b></div><div class="tag" data-task></div><div class="tag" data-task></div><div class="tag" data-task></div><div class="tag" data-task></div><div class="tag" data-task></div><div class="tag" data-task></div><div class="tag" data-task></div><div class="tag" data-task></div><div class="tag" data-task></div><div class="tag" data-task></div><div class="tag" data-task></div><div class="tag" data-task></div></div>
+      <p class="legend" id="legend">Each crystal in a dial is a task. A pipe means that one task needs the other.</p>
+      <div class="facts">
+        <div class="fact"><span>Tasks done</span><b id="f-tasks">–</b></div><div class="fact"><span>At the same time</span><b id="f-wide">–</b></div>
+        <div class="fact"><span>Steps</span><b id="f-steps">–</b></div><div class="fact"><span>Time</span><b id="f-time">–</b></div>
+      </div>
     </div>
+    <div class="panel" id="panel">
+      <div class="bar foil"><div class="seg" role="tablist" aria-label="Views" style="--n:4"><button type="button" role="tab" data-tab="goal" id="t-goal" aria-controls="p-goal" aria-selected="true">Goal</button><button type="button" role="tab" data-tab="run" id="t-run" aria-controls="p-run" aria-selected="false" tabindex="-1" disabled>Tasks</button><button type="button" role="tab" data-tab="results" id="t-results" aria-controls="p-results" aria-selected="false" tabindex="-1" disabled>Results</button><button type="button" role="tab" data-tab="past" id="t-past" aria-controls="p-past" aria-selected="false" tabindex="-1">History</button></div></div>
 
-    <!-- Toast notification container -->
-    <div id="toast-container" role="status" aria-live="polite"></div>
+      <div class="pane" role="tabpanel" id="p-goal" aria-labelledby="t-goal">
+        <section class="card foil">
+          <h2 class="with"><label for="task">Your goal</label><span id="count">0 / 2000</span></h2>
+          <form id="form" novalidate><textarea id="task" rows="4" maxlength="2000" placeholder="For example: Research LangGraph state management and implement a working example script"></textarea><p class="note warn" id="problem" role="alert" hidden></p>
+          <div class="act"><button type="submit" class="btn solid" id="go">Run the workflow <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6l6 6-6 6"/></svg></button><button type="button" class="btn soft" id="abort" hidden>Stop</button></div></form>
+          <h3>Or start from one of these</h3><div class="chips" id="tries"><button type="button" class="chip" data-prompt="Research LangGraph and write a minimal working script for it">LangGraph intro</button><button type="button" class="chip" data-prompt="Compare Redis and Memcached, then implement a Python caching wrapper">Caching wrapper</button><button type="button" class="chip" data-prompt="Research the best sorting algorithms for large datasets and implement a benchmark in Python">Sort benchmark</button></div>
+        </section>
+        <p class="note"><b>The planning is a simple stand-in, and no work is done here.</b> The demo splits your goal with word rules and runs the same scheduling as the full version. There, a language model makes the plan and real workers search, write files and remember. <a href="https://github.com/mantavyamaan/Multi-Agent-Orchestrator">Run it with your own key</a>.</p>
+        <section class="card foil"><h2>The agents</h2><div class="crew" id="crew"><div data-agent="planner"><span class="lamp" aria-hidden="true"></span><div><b>Planner</b><p>Splits the goal into tasks</p></div><i>Idle</i></div><div data-agent="scheduler"><span class="lamp" aria-hidden="true"></span><div><b>Scheduler</b><p>Sends out what is ready</p></div><i>Idle</i></div><div data-agent="worker"><span class="lamp" aria-hidden="true"></span><div><b>Workers</b><p>Do the tasks side by side</p></div><i>Idle</i></div></div></section>
+      </div>
 
-    <div class="app-shell">
+      <div class="pane" role="tabpanel" id="p-run" aria-labelledby="t-run" hidden>
+        <section class="card foil" id="paused" hidden><h2>This run can go on</h2><p>Every finished task is saved. The ones that were cut off start again, and nothing that is done is repeated.</p><div class="act"><button type="button" class="btn solid" id="resume">Go on with this run <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6l6 6-6 6"/></svg></button></div></section>
+        <section class="card foil"><h2>The path so far</h2><div class="chips path" id="path"></div></section>
+        <div class="pane" id="tasks"></div>
+      </div>
 
-        <!-- ===== SIDEBAR ===== -->
-        <aside class="sidebar">
-            <div class="sidebar-brand">
-                <div class="brand-icon">⬡</div>
-                <span>MAO</span>
-            </div>
+      <div class="pane" role="tabpanel" id="p-results" aria-labelledby="t-results" hidden>
+        <section class="card foil" id="errors" hidden><h2>What went wrong</h2><ul id="error-list"></ul></section>
+        <div class="pane" id="results"></div>
+        <div class="act" style="margin:0"><button type="button" class="btn soft" id="copy-all"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.500"/><path d="M5.500 15H5a1.500 1.500 0 0 1-1.500-1.500V5A1.500 1.500 0 0 1 5 3.500h8.500A1.500 1.500 0 0 1 15 5v.5"/></svg> Copy all results</button></div>
+      </div>
 
-            <div class="sidebar-section">
-                <p class="sidebar-label">Mode</p>
-                <div class="mode-badge" id="mode-badge">
-                    <span class="mode-dot"></span>
-                    <span id="mode-text">loading…</span>
-                </div>
-            </div>
-
-            <div class="sidebar-section">
-                <p class="sidebar-label">Agents</p>
-                <div class="agent-cards" id="agent-cards">
-                    <div class="agent-card" id="card-planner" data-agent="planner">
-                        <div class="agent-icon">🧠</div>
-                        <div class="agent-info">
-                            <p class="agent-name">Planner</p>
-                            <p class="agent-status-text">Idle</p>
-                        </div>
-                        <div class="agent-pulse"></div>
-                    </div>
-                    <div class="agent-card" id="card-scheduler" data-agent="scheduler">
-                        <div class="agent-icon">⚙️</div>
-                        <div class="agent-info">
-                            <p class="agent-name">Scheduler</p>
-                            <p class="agent-status-text">Idle</p>
-                        </div>
-                        <div class="agent-pulse"></div>
-                    </div>
-                    <div class="agent-card" id="card-worker" data-agent="worker">
-                        <div class="agent-icon">🛠️</div>
-                        <div class="agent-info">
-                            <p class="agent-name">Parallel Workers</p>
-                            <p class="agent-status-text">Idle</p>
-                        </div>
-                        <div class="agent-pulse"></div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="sidebar-section sidebar-history">
-                <p class="sidebar-label">Recent Runs</p>
-                <div id="history-list" class="history-list">
-                    <p class="history-empty">No runs yet</p>
-                </div>
-            </div>
-        </aside>
-
-        <!-- ===== MAIN CONTENT ===== -->
-        <main class="main-content">
-            <header class="top-header">
-                <div class="header-title">
-                    <h1>Multi-Agent Orchestrator</h1>
-                    <p class="subtitle">Coordinator-driven hub-and-spoke execution graph</p>
-                </div>
-                <div class="header-meta" id="run-meta" style="display:none">
-                    <span id="meta-steps">—</span>
-                    <span id="meta-time">—</span>
-                    <span id="meta-status">—</span>
-                </div>
-            </header>
-
-            <!-- Task Input -->
-            <section class="glass-panel input-panel">
-                <form id="task-form" novalidate>
-                    <div class="input-group">
-                        <div class="input-label-row">
-                            <label for="task">Define Objective</label>
-                            <span id="char-counter" class="char-counter">0 / 2000</span>
-                        </div>
-                        <textarea
-                            id="task"
-                            name="task"
-                            rows="4"
-                            maxlength="2000"
-                            placeholder="E.g., Research LangGraph state management and implement a working example script…"
-                        ></textarea>
-                        <div class="input-error hidden" id="input-error"></div>
-                    </div>
-                    <div class="quick-prompts">
-                        <button type="button" class="chip" data-prompt="Research LangGraph and write a minimal working script for it">📖 LangGraph intro</button>
-                        <button type="button" class="chip" data-prompt="Compare Redis and Memcached, then implement a Python caching wrapper">⚡ Caching wrapper</button>
-                        <button type="button" class="chip" data-prompt="Research the best sorting algorithms for large datasets and implement a benchmark in Python">📊 Sort benchmark</button>
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" id="run-btn" class="primary-btn">
-                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                            <span id="btn-label">Execute Workflow</span>
-                            <div class="btn-spinner hidden" id="btn-spinner"></div>
-                        </button>
-                        <button type="button" id="abort-btn" class="danger-btn hidden">
-                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
-                            Abort
-                        </button>
-                    </div>
-                </form>
-            </section>
-
-            <!-- Execution Trace -->
-            <section class="glass-panel trace-panel hidden" id="trace-panel">
-                <div class="panel-header">
-                    <h2>Execution Trace</h2>
-                    <span class="step-counter" id="step-counter">Step 0</span>
-                </div>
-                <div class="trace-scroll-container">
-                    <div class="trace-container" id="trace-container"></div>
-                </div>
-            </section>
-
-            <!-- Errors (only shown when there are errors) -->
-            <section class="glass-panel error-panel hidden" id="error-panel">
-                <h2>⚠ Execution Errors</h2>
-                <ul id="error-list" class="error-list"></ul>
-            </section>
-
-            <!-- Final Results -->
-            <section class="glass-panel results-panel hidden" id="results-panel">
-                <div class="panel-header">
-                    <h2>Final Results</h2>
-                    <button type="button" class="icon-btn" id="copy-all-btn" title="Copy all results">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-                        Copy All
-                    </button>
-                </div>
-                <div id="results-content" class="markdown-body"></div>
-            </section>
-        </main>
+      <div class="pane" role="tabpanel" id="p-past" aria-labelledby="t-past" hidden><section class="card foil"><h2>Recent runs</h2><p>Kept in this browser. Choose one to use its goal again.</p><div class="shelf" id="past"></div></section></div>
     </div>
-
-    <script src="./app.js"></script>
+  </div>
+</section>
+<div class="below"><div class="ground" aria-hidden="true"></div>
+<section id="how"><div class="wrap">
+  <h2 class="metal big" data-t="A plan, not a queue" style="display:inline-block">A plan, not a queue</h2>
+  <p class="sub">Most agent demos do one thing after another. This one draws a map of the work first, so everything that doesn't have to wait doesn't.</p>
+  <div class="steps4">
+    <article class="foil"><svg viewBox="0 0 240 110" aria-hidden="true"><path class="soft-l" d="M42 14l26 18v44L42 94 16 76V32z"/><path class="hard" d="M72 54h36m0 0l34-32m-34 32h34m-34 0l34 32"/><rect class="soft-l" x="146" y="11" width="74" height="22" rx="6"/><rect class="soft-l" x="146" y="43" width="74" height="22" rx="6"/><rect class="soft-l" x="146" y="75" width="74" height="22" rx="6"/></svg><h3><span class="metal" data-t="The planner splits it">The planner splits it</span></h3><p>A model turns the goal into small tasks, and names the tools each one needs: search, files or memory.</p></article>
+    <article class="foil"><svg viewBox="0 0 240 110" aria-hidden="true"><path class="faint" d="M40 30L118 55M40 80L118 55M126 55h78"/><circle class="solid-l" cx="34" cy="30" r="8"/><circle class="solid-l" cx="34" cy="80" r="8"/><circle class="solid-l" cx="122" cy="55" r="8"/><circle class="dim-l" cx="206" cy="55" r="8"/><path class="hard" d="M160 18v74"/></svg><h3><span class="metal" data-t="The scheduler looks ahead">The scheduler looks ahead</span></h3><p>It checks which tasks have everything they need, and sends all of those out in the same moment.</p></article>
+    <article class="foil"><svg viewBox="0 0 240 110" aria-hidden="true"><path class="faint" d="M20 24h200"/><path class="hard" d="M20 24h150"/><path class="faint" d="M20 55h200"/><path class="hard" d="M20 55h96"/><path class="faint" d="M20 86h200"/><path class="hard" d="M20 86h124"/></svg><h3><span class="metal" data-t="Workers run in parallel">Workers run in parallel</span></h3><p>Each worker gets one task and only the tools for that task. Nobody waits for work that doesn't concern them.</p></article>
+    <article class="foil"><svg viewBox="0 0 240 110" aria-hidden="true"><rect class="soft-l" x="70" y="14" width="100" height="82" rx="9"/><path class="faint" d="M86 34h68M86 48h54M86 62h68"/><path class="hard" d="M86 80l8 7 15-16"/></svg><h3><span class="metal" data-t="The results come together">The results come together</span></h3><p>Every finished task goes back on the map. When nothing is left, you get each agent's result in one place.</p></article>
+  </div>
+</div></section>
+</div>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="https://mantavyamaan.github.io/"><span>MM</span><b>Mantavya Maan</b></a><p>Built by Mantavya Maan. The code for every project is on GitHub.</p></div><nav aria-label="Other projects" style="grid-template-columns:repeat(4,minmax(0,1fr))"><a href="https://mantavyamaan.github.io/Neural-Gateway/demo/"><b>Neural Gateway</b><span>Picks the right AI model for each request.</span></a><a href="https://mantavyamaan.github.io/Atlas-Router/atlas_router.html"><b>Atlas Router</b><span>The first version of the router, running in your browser.</span></a><a href="https://mantavyamaan.github.io/DocuMind-AI/static_demo/"><b>DocuMind AI</b><span>Answers questions from your own documents.</span></a><a href="https://mantavyamaan.github.io/Prompt_optimizer/docs/"><b>Prompt Optimizer</b><span>Turns a rough idea into a strong prompt.</span></a></nav></div></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<script src="scene.js"></script>
+<script src="planner.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

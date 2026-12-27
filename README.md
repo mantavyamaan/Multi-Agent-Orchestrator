@@ -29,7 +29,7 @@ curl -N -X POST http://localhost:8000/api/runs/<run ID>/resume   # go on with it
 python -m src.main --resume <run ID>                          # the same in the terminal
 ```
 
-The run ID is in the `X-Run-ID` header of `/api/run`, in the server log, and in the terminal. The web page has no button for this yet.
+The run ID is in the `X-Run-ID` header of `/api/run`, in the server log, and in the terminal. On the web page, **History** opens a saved run, and **Go on with this run** resumes one that was cut off.
 
 ## Quick Start
 
@@ -133,8 +133,10 @@ Multi-Agent Orchestrator/
 │       └── worker.py
 ├── static/
 │   ├── index.html      # App shell
-│   ├── style.css       # Glassmorphism dark UI
-│   └── app.js          # SSE trace parsing
+│   ├── style.css       # Black and silver look
+│   ├── scene.js        # 3D scene, WebGL2 without libraries
+│   ├── api.js          # Reads the stream of events from the service
+│   └── app.js          # The screen
 ├── checkpoints.db      # LangGraph state persistence
 ├── tests/              # API, DAG, resume and tool tests
 ├── workspace/          # Files that workers write

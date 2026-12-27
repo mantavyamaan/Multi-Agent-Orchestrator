@@ -112,6 +112,15 @@ def test_planner_tries_again_with_the_reason():
     assert "tasks wait on each other" in model.planner_messages[-1].content
 
 
+def test_planner_asks_for_a_shorter_plan(monkeypatch):
+    monkeypatch.setattr(settings, "max_steps", 2)
+    model = FakeModel(ExecutionPlan(tasks=[sub("a"), sub("b"), sub("c")]), ExecutionPlan(tasks=[sub("a"), sub("b")]))
+    _, state = run(model)
+    assert state["status"] == "finished"
+    assert "never more than 2 tasks" in model.planner_messages[0].content
+    assert "it has 3 tasks" in model.planner_messages[-1].content
+
+
 def test_run_without_a_plan_ends_as_failed():
     trace, state = run(FakeModel(ValueError("provider returned invalid structured output")))
     assert trace == ["planner", "scheduler"]

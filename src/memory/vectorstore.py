@@ -10,11 +10,11 @@ class SemanticMemory:
         self.client = chromadb.PersistentClient(path=_DB_PATH)
         self.collection = self.client.get_or_create_collection(name=collection_name)
 
-    def save(self, memory_id: str, text: str, metadata: dict = None):
+    def save(self, memory_id: str, text: str, metadata: dict | None = None):
         """Save a new memory."""
         self.collection.add(
             documents=[text],
-            metadatas=[metadata or {}],
+            metadatas=[metadata] if metadata else None,  # Chroma refuses an empty dict
             ids=[memory_id]
         )
 

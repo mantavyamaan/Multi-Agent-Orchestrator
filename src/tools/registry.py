@@ -1,5 +1,4 @@
 """Central registry for capability-driven tools."""
-import os
 import uuid
 from langchain_core.tools import tool
 from langchain_community.tools.wikipedia.tool import WikipediaQueryRun
@@ -13,7 +12,14 @@ wiki = WikipediaQueryRun(api_wrapper=WikipediaAPIWrapper())
 @tool
 def web_search(query: str) -> str:
     """Use this to search the web for current events or facts."""
-    return f"Mock search result for: {query}"
+    try:
+        from ddgs import DDGS
+        hits = DDGS().text(query, max_results=5)
+    except Exception as e:
+        return f"Web search failed: {e}"
+    if not hits:
+        return "No web results found."
+    return "\n\n".join(f"{h['title']}\n{h['href']}\n{h['body']}" for h in hits)
 
 @tool
 def wikipedia_search(query: str) -> str:

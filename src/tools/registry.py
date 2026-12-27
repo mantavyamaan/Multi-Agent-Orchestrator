@@ -1,10 +1,14 @@
 """Central registry for capability-driven tools."""
-import uuid
+from pathlib import Path
+
 from langchain_core.tools import tool
 from langchain_community.tools.wikipedia.tool import WikipediaQueryRun
 from langchain_community.utilities import WikipediaAPIWrapper
 
+from src.config import settings
 from src.memory.vectorstore import semantic_memory
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # 1. Search Tools
 wiki = WikipediaQueryRun(api_wrapper=WikipediaAPIWrapper())
@@ -30,22 +34,34 @@ def wikipedia_search(query: str) -> str:
         return f"Wikipedia search failed: {e}"
 
 # 2. FileSystem Tools
+def _in_workspace(file_path: str) -> Path:
+    """The real path of a file in the workspace folder. Anything outside it is refused.
+
+    A model chooses these paths, and it may just have read a web page that tells it to open
+    .env or to overwrite the source code.
+    """
+    root = (PROJECT_ROOT / settings.workspace_dir).resolve()
+    path = (root / file_path).resolve()
+    if not path.is_relative_to(root):
+        raise PermissionError(f"{file_path} is outside the workspace folder. Use a relative path such as notes/summary.md.")
+    return path
+
 @tool
 def write_file(file_path: str, content: str) -> str:
-    """Write content to a file at the given path."""
+    """Write content to a file in the workspace folder. Use a relative path, such as notes/summary.md."""
     try:
-        with open(file_path, "w", encoding="utf-8") as f:
-            f.write(content)
+        path = _in_workspace(file_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
         return f"Successfully wrote to {file_path}"
     except Exception as e:
         return f"Failed to write file: {e}"
 
 @tool
 def read_file(file_path: str) -> str:
-    """Read content from a file."""
+    """Read a file from the workspace folder. Use a relative path, such as notes/summary.md."""
     try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            return f.read()
+        return _in_workspace(file_path).read_text(encoding="utf-8")
     except Exception as e:
         return f"Failed to read file: {e}"
 
@@ -54,20 +70,25 @@ def read_file(file_path: str) -> str:
 def save_memory(content: str) -> str:
     """Save an important fact or finding to long-term semantic memory for future retrieval."""
     try:
-        mem_id = str(uuid.uuid4())
-        semantic_memory.save(mem_id, content)
-        return f"Memory saved with ID {mem_id}"
+        return f"Memory saved with ID {semantic_memory.save(content)}"
     except Exception as e:
         return f"Failed to save memory: {e}"
 
 @tool
 def search_memory(query: str) -> str:
-    """Search long-term semantic memory for past facts or context."""
+    """Search long-term semantic memory for past facts or context.
+
+    Returns the closest memories with their similarity (1 is the same meaning, 0 is unrelated).
+    The closest ones can still be about something else, so check before you use them.
+    """
     try:
         results = semantic_memory.search(query)
         if not results:
-            return "No relevant memories found."
-        return "\n\n".join([f"Memory {i+1}: {res}" for i, res in enumerate(results)])
+            return "There are no memories yet."
+        return "\n\n".join(
+            f"Memory {i} (similarity {m['similarity']:.2f}, saved {m['saved_at']}): {m['text']}"
+            for i, m in enumerate(results, 1)
+        )
     except Exception as e:
         return f"Failed to search memory: {e}"
 

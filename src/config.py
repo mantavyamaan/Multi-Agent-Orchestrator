@@ -35,10 +35,11 @@ class Settings(BaseSettings):
     max_errors: int = Field(default=3, alias="MAX_ERRORS")   # failed tasks before a run stops
     run_timeout_seconds: int = Field(default=180, alias="RUN_TIMEOUT_SECONDS")
 
+    # The only folder that workers may read and write files in
+    workspace_dir: str = Field(default="workspace", alias="WORKSPACE_DIR")
+
     # API limits
-    max_task_length: int = Field(default=2000)
-    min_task_length: int = Field(default=10)
-    rate_limit: str = Field(default="5/minute")
+    rate_limit: str = Field(default="5/minute", alias="RATE_LIMIT")
 
     @field_validator("max_steps", "max_errors", "run_timeout_seconds")
     @classmethod

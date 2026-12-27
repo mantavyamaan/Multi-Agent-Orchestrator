@@ -20,6 +20,10 @@ htmlcov/
 *.db
 checkpoints.db
 *.sqlite3
+chroma_db/
+
+# Files that workers write
+workspace/
 
 # IDEs
 .vscode/

@@ -9,21 +9,19 @@ Improvements over the initial version:
   - /api/health endpoint for uptime monitoring
   - /api/status endpoint returning current mode and limits
   - Execution timing included in final END event payload
+  - /api/runs/{id} to read a saved run, and /api/runs/{id}/resume to go on with an interrupted one
   - Structured error responses
 """
 
-import asyncio
 import json
 import logging
 import re
 import time
-import uuid
 from contextlib import asynccontextmanager
 from typing import Any, AsyncGenerator
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -32,9 +30,10 @@ from slowapi.util import get_remote_address
 from sse_starlette.sse import EventSourceResponse
 
 from src.config import settings
-from src.graph import build_graph, run_config, _get_async_checkpointer
+from src.graph import build_graph, _get_async_checkpointer
 from src.llm import get_router_model, get_worker_model
-from src.state import FINAL_STATUSES, initial_state
+from src.runs import CannotResume, check_resumable, follow_run, load_run
+from src.state import MultiAgentState, initial_state, new_task_id
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
@@ -184,56 +183,41 @@ class RunRequest(BaseModel):
         return v
 
 
-# ---------------------------------------------------------------------------
 # SSE streaming generator
 # ---------------------------------------------------------------------------
-async def stream_orchestrator(task: str, task_id: str) -> AsyncGenerator[str, None]:
-    config = run_config(task_id)
-    state = initial_state(task, task_id)
+async def stream_run(task_id: str, state: MultiAgentState | None) -> AsyncGenerator[str, None]:
     start_time = time.monotonic()
-    timed_out = False
-
     try:
-        events = _graph_app.astream(state, config=config)
-        while True:
-            left = settings.run_timeout_seconds - (time.monotonic() - start_time)
-            try:
-                event = await asyncio.wait_for(anext(events), timeout=max(0.0, left))
-            except StopAsyncIteration:
-                break
-            except asyncio.TimeoutError:
-                timed_out = True
-                break
-            for node_name, update in event.items():
-                data = {"node": node_name, "update": _safe_serialize(update)}
-                yield json.dumps(data)
-
-        # Final state — send timing metadata alongside results
-        final_state = await _graph_app.aget_state(config)
-        final = dict(final_state.values)
-        if timed_out and final.get("status") not in FINAL_STATUSES:
-            final["status"] = "stopped_timeout"
-            final["errors"] = [*final.get("errors", []),
-                               f"Stopped after {settings.run_timeout_seconds} seconds (RUN_TIMEOUT_SECONDS)."]
-        elapsed = round(time.monotonic() - start_time, 2)
-        yield json.dumps({
-            "node": "END",
-            "update": _safe_serialize(final),
-            "meta": {
-                "task_id": task_id,
-                "elapsed_seconds": elapsed,
-                "step_count": final.get("step_count", 0),
-                "status": final.get("status", "unknown"),
-                "error_count": len(final.get("errors", [])),
-            },
-        })
-        logger.info(
-            "task_id=%s status=%s steps=%d elapsed=%.2fs",
-            task_id, final.get("status"), final.get("step_count", 0), elapsed,
-        )
+        async for node, update in follow_run(_graph_app, task_id, state):
+            data = {"node": node, "update": _safe_serialize(update)}
+            if node == "END":
+                # Final state — send timing metadata alongside results
+                data["meta"] = {
+                    "task_id": task_id,
+                    "elapsed_seconds": round(time.monotonic() - start_time, 2),
+                    "step_count": update.get("step_count", 0),
+                    "status": update.get("status", "unknown"),
+                    "error_count": len(update.get("errors", [])),
+                }
+                logger.info(
+                    "task_id=%s status=%s steps=%d elapsed=%.2fs",
+                    task_id, data["meta"]["status"], data["meta"]["step_count"], data["meta"]["elapsed_seconds"],
+                )
+            yield json.dumps(data)
     except Exception as exc:
         logger.error("task_id=%s stream error: %s", task_id, exc)
         yield json.dumps({"node": "ERROR", "error": str(exc)})
+
+
+def _graph():
+    if _graph_app is None:
+        raise HTTPException(status_code=503, detail="Graph not initialized. Check server logs.")
+    return _graph_app
+
+
+def _event_stream(task_id: str, state: MultiAgentState | None) -> EventSourceResponse:
+    # The ID is in a header, so that a client has it even if the run never reaches its end.
+    return EventSourceResponse(stream_run(task_id, state), headers={"X-Run-ID": task_id})
 
 
 # ---------------------------------------------------------------------------
@@ -267,11 +251,33 @@ async def status():
 @app.post("/api/run")
 @limiter.limit(settings.rate_limit)
 async def run_orchestrator(request: Request, body: RunRequest):
-    if _graph_app is None:
-        raise HTTPException(status_code=503, detail="Graph not initialized. Check server logs.")
-    task_id = str(uuid.uuid4())[:8]
+    _graph()
+    task_id = new_task_id()
     logger.info("task_id=%s task='%.80s...'", task_id, body.task)
-    return EventSourceResponse(stream_orchestrator(body.task, task_id))
+    return _event_stream(task_id, initial_state(body.task, task_id))
+
+
+@app.get("/api/runs/{task_id}")
+async def get_run(task_id: str):
+    """The saved state of a run, also after a restart of the server."""
+    state = await load_run(_graph(), task_id)
+    if state is None:
+        raise HTTPException(status_code=404, detail=f"There is no run {task_id}.")
+    return _safe_serialize(state)
+
+
+@app.post("/api/runs/{task_id}/resume")
+@limiter.limit(settings.rate_limit)
+async def resume_run(request: Request, task_id: str):
+    """Go on with an interrupted run from its last checkpoint. Streams the same events as /api/run."""
+    try:
+        await check_resumable(_graph(), task_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except CannotResume as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    logger.info("task_id=%s resumed", task_id)
+    return _event_stream(task_id, None)
 
 
 # ---------------------------------------------------------------------------

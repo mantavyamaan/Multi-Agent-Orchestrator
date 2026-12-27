@@ -9,6 +9,7 @@ Reducer policy:
 """
 
 import operator
+import uuid
 from typing import Annotated, Literal, TypedDict
 
 class AgentMessage(TypedDict):
@@ -51,8 +52,12 @@ FINAL_STATUSES = (
     "failed",                # no usable plan, or no task completed
     "stopped_step_limit",    # MAX_STEPS tasks were started and more were waiting
     "stopped_error_limit",   # MAX_ERRORS tasks failed
-    "stopped_timeout",       # RUN_TIMEOUT_SECONDS passed
+    "stopped_timeout",       # RUN_TIMEOUT_SECONDS passed; such a run can be resumed
 )
+
+def new_task_id() -> str:
+    # Runs are kept, so an ID must not come up twice, not even after many of them.
+    return uuid.uuid4().hex[:12]
 
 def initial_state(task: str, task_id: str) -> MultiAgentState:
     return {

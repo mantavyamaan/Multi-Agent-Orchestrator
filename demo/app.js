@@ -332,16 +332,16 @@ document.addEventListener('DOMContentLoaded', () => {
                             {
                                 name: "Worker-t1",
                                 role: "system",
-                                content: "Task t1 completed:\nFound 3 relevant sources for the objective using Wikipedia Tool."
+                                content: "Task t1 completed:\nFound 3 relevant sources for the objective with the Search tools."
                             },
                             {
                                 name: "Worker-t2",
                                 role: "system",
-                                content: "Task t2 completed:\nSuccessfully built the solution using Python FileSystem Tool.\n\n**To run real prompts and use live LLMs, please go to GitHub and follow the Quick Start instructions to clone the repo and add your API key!**"
+                                content: "Task t2 completed:\nWrote the solution to a file with the FileSystem tools.\n\n**To run real prompts and use live LLMs, please go to GitHub and follow the Quick Start instructions to clone the repo and add your API key!**"
                             }
                         ]
                     }, 
-                    meta: { step_count: 6, elapsed_seconds: 4.7, status: "completed" }, 
+                    meta: { step_count: 6, elapsed_seconds: 4.7, status: "finished" }, 
                     delayMs: 200 
                 }
             ];
@@ -361,8 +361,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (card.classList.contains('running')) setAgentState(a, 'done');
                     });
                     renderFinalResults(data.update, data.meta);
-                    saveToHistory(task, data.meta?.status || 'completed');
-                    showToast('Workflow completed successfully', 'success');
+                    saveToHistory(task, data.meta?.status || 'finished');
+                    const ended = data.meta?.status || 'finished';
+                    if (ended === 'finished') showToast('Workflow completed successfully', 'success');
+                    else showToast(`Workflow ended early or with errors: ${ended.replaceAll('_', ' ')}`, 'error', 7000);
 
                 } else if (data.node === 'ERROR') {
                     showToast(`Execution error: ${data.error}`, 'error', 6000);

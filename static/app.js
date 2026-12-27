@@ -351,8 +351,10 @@ document.addEventListener('DOMContentLoaded', () => {
                                 if (card.classList.contains('running')) setAgentState(a, 'done');
                             });
                             renderFinalResults(data.update, data.meta);
-                            saveToHistory(task, data.meta?.status || 'completed');
-                            showToast('Workflow completed successfully', 'success');
+                            saveToHistory(task, data.meta?.status || 'finished');
+                            const ended = data.meta?.status || 'finished';
+                            if (ended === 'finished') showToast('Workflow completed successfully', 'success');
+                            else showToast(`Workflow ended early or with errors: ${ended.replaceAll('_', ' ')}`, 'error', 7000);
 
                         } else if (data.node === 'ERROR') {
                             showToast(`Execution error: ${data.error}`, 'error', 6000);

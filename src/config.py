@@ -29,10 +29,10 @@ class Settings(BaseSettings):
     worker_model_name: str = Field(default="gpt-4o", alias="WORKER_MODEL_NAME")
     model_provider: str = Field(default="openai", alias="MODEL_PROVIDER")
 
-    # Independent termination mechanisms (§5.11)
-    max_steps: int = Field(default=12, alias="MAX_STEPS")
-    max_errors: int = Field(default=3, alias="MAX_ERRORS")
-    max_consecutive_repeats: int = Field(default=3, alias="MAX_CONSECUTIVE_REPEATS")
+    # Independent termination mechanisms (§5.11). The plan itself can't loop: ExecutionPlan
+    # refuses cycles, and every task runs at most once.
+    max_steps: int = Field(default=12, alias="MAX_STEPS")    # most tasks one run may start
+    max_errors: int = Field(default=3, alias="MAX_ERRORS")   # failed tasks before a run stops
     run_timeout_seconds: int = Field(default=180, alias="RUN_TIMEOUT_SECONDS")
 
     # API limits
@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     min_task_length: int = Field(default=10)
     rate_limit: str = Field(default="5/minute")
 
-    @field_validator("max_steps", "max_errors", "max_consecutive_repeats", "run_timeout_seconds")
+    @field_validator("max_steps", "max_errors", "run_timeout_seconds")
     @classmethod
     def must_be_positive(cls, v: int, info) -> int:
         if v <= 0:

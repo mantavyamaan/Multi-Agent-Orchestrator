@@ -1,5 +1,6 @@
 import json
 import os
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +10,8 @@ from langgraph.checkpoint.memory import MemorySaver
 os.environ.setdefault("AGENT_MODE", "mock")
 
 from src.api import _sanitize_task, app
+from src.config import settings
+from src.llm import MockChatModel, MockResponse
 
 
 @pytest.fixture(scope="module")
@@ -86,22 +89,15 @@ def _collect_events(response_text: str) -> list[dict]:
 
 
 def test_run_streams_expected_nodes(client):
-    """The mock run should stream coordinator, researcher, coder, reviewer, END."""
+    """The mock plan has two tasks, the second waiting on the first."""
     res = client.post(
         "/api/run",
         json={"task": "Research LangGraph and write a script for it"},
         headers={"Accept": "text/event-stream"},
     )
     assert res.status_code == 200
-    events = _collect_events(res.text)
-    nodes = [e["node"] for e in events]
-
-    # Must contain these node names in order
-    assert "coordinator" in nodes
-    assert "researcher" in nodes
-    assert "coder" in nodes
-    assert "reviewer" in nodes
-    assert nodes[-1] == "END"
+    nodes = [e["node"] for e in _collect_events(res.text)]
+    assert nodes == ["planner", "scheduler", "worker", "scheduler", "worker", "scheduler", "END"]
 
 
 def test_run_end_event_contains_meta(client):
@@ -111,27 +107,39 @@ def test_run_end_event_contains_meta(client):
         json={"task": "Research LangGraph and write a script for it"},
     )
     events = _collect_events(res.text)
-    end_event = next((e for e in events if e["node"] == "END"), None)
-    assert end_event is not None
-    assert "meta" in end_event
-    assert end_event["meta"]["step_count"] > 0
-    assert end_event["meta"]["elapsed_seconds"] >= 0
+    meta = events[-1]["meta"]
+    assert meta["step_count"] == len(events) - 1  # one step for every node that ran
+    assert meta["status"] == "finished"
+    assert meta["error_count"] == 0
+    assert meta["elapsed_seconds"] >= 0
 
 
 def test_run_end_event_contains_messages(client):
-    """The END event update must include the message history."""
+    """The END event update must include the message history and each task's result."""
     res = client.post(
         "/api/run",
         json={"task": "Research LangGraph and write a script for it"},
     )
-    events = _collect_events(res.text)
-    end_event = next((e for e in events if e["node"] == "END"), None)
-    assert end_event is not None
-    msgs = end_event.get("update", {}).get("messages", [])
-    names = [m["name"] for m in msgs]
-    assert "researcher" in names
-    assert "coder" in names
-    assert "reviewer" in names
+    update = _collect_events(res.text)[-1]["update"]
+    names = [m["name"] for m in update["messages"]]
+    assert names == ["user", "Planner", "Worker-t1", "Worker-t2"]
+    assert all(t["status"] == "completed" and t["result"] for t in update["tasks"].values())
+
+
+def test_run_that_takes_too_long_is_stopped(client, monkeypatch):
+    def slow(self, messages):
+        time.sleep(0.6)
+        return MockResponse("too late")
+
+    monkeypatch.setattr(MockChatModel, "invoke", slow)
+    monkeypatch.setattr(settings, "run_timeout_seconds", 0.3)
+    res = client.post(
+        "/api/run",
+        json={"task": "Research LangGraph and write a script for it"},
+    )
+    end = _collect_events(res.text)[-1]
+    assert end["meta"]["status"] == "stopped_timeout"
+    assert end["meta"]["error_count"] == 1
 
 
 # ---------------------------------------------------------------------------

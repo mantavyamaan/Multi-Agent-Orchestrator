@@ -12,6 +12,7 @@ Improvements over the initial version:
   - Structured error responses
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -31,9 +32,9 @@ from slowapi.util import get_remote_address
 from sse_starlette.sse import EventSourceResponse
 
 from src.config import settings
-from src.graph import build_graph, _get_async_checkpointer
+from src.graph import build_graph, run_config, _get_async_checkpointer
 from src.llm import get_router_model, get_worker_model
-from src.state import initial_state
+from src.state import FINAL_STATUSES, initial_state
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
@@ -89,7 +90,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Multi-Agent Orchestrator",
-    description="Coordinator-driven hub-and-spoke multi-agent system built on LangGraph.",
+    description="A planner, a scheduler and parallel workers, built on LangGraph.",
     version="2.0.0",
     lifespan=lifespan,
 )
@@ -187,22 +188,33 @@ class RunRequest(BaseModel):
 # SSE streaming generator
 # ---------------------------------------------------------------------------
 async def stream_orchestrator(task: str, task_id: str) -> AsyncGenerator[str, None]:
-    config = {
-        "configurable": {"thread_id": task_id},
-        "recursion_limit": settings.max_steps * 3,
-    }
+    config = run_config(task_id)
     state = initial_state(task, task_id)
     start_time = time.monotonic()
+    timed_out = False
 
     try:
-        async for event in _graph_app.astream(state, config=config):
+        events = _graph_app.astream(state, config=config)
+        while True:
+            left = settings.run_timeout_seconds - (time.monotonic() - start_time)
+            try:
+                event = await asyncio.wait_for(anext(events), timeout=max(0.0, left))
+            except StopAsyncIteration:
+                break
+            except asyncio.TimeoutError:
+                timed_out = True
+                break
             for node_name, update in event.items():
                 data = {"node": node_name, "update": _safe_serialize(update)}
                 yield json.dumps(data)
 
         # Final state — send timing metadata alongside results
         final_state = await _graph_app.aget_state(config)
-        final = final_state.values
+        final = dict(final_state.values)
+        if timed_out and final.get("status") not in FINAL_STATUSES:
+            final["status"] = "stopped_timeout"
+            final["errors"] = [*final.get("errors", []),
+                               f"Stopped after {settings.run_timeout_seconds} seconds (RUN_TIMEOUT_SECONDS)."]
         elapsed = round(time.monotonic() - start_time, 2)
         yield json.dumps({
             "node": "END",
@@ -247,6 +259,7 @@ async def status():
         "model_provider": settings.model_provider if settings.mode == "live" else "mock",
         "max_steps": settings.max_steps,
         "max_errors": settings.max_errors,
+        "run_timeout_seconds": settings.run_timeout_seconds,
         "rate_limit": settings.rate_limit,
     }
 

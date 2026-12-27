@@ -6,6 +6,7 @@ from typing import Any
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 
+from src.config import settings
 from src.nodes.planner import make_planner_node
 from src.nodes.scheduler import scheduler_node, route_from_scheduler
 from src.nodes.worker import make_worker_node
@@ -21,6 +22,16 @@ def _get_async_checkpointer():
         return AsyncSqliteSaver.from_conn_string(_DB_PATH)
     except ImportError:
         return None
+
+def run_config(task_id: str) -> dict[str, Any]:
+    """Settings for one run. The longest run the scheduler allows is the planner, then
+    MAX_STEPS tasks one after another with a scheduler pass before each and one at the
+    end. LangGraph's own limit sits just above that, as a backstop.
+    """
+    return {
+        "configurable": {"thread_id": task_id},
+        "recursion_limit": 2 * settings.max_steps + 5,
+    }
 
 def build_graph(router_model: Any, worker_model: Any, checkpointer: Any | None = None):
     """Build and compile the LangGraph StateGraph."""

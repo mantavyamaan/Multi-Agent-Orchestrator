@@ -134,10 +134,16 @@ async def add_security_headers(request: Request, call_next):
 # ---------------------------------------------------------------------------
 # Input sanitizer (plan §3.3)
 # Strips HTML tags and non-printable control characters from the task string
-# before it enters the graph, preventing prompt-injection vectors.
+# before it enters the graph. Only real tags go: "x < 5 and y > 3" or
+# "List<String>" is part of the task and has to stay.
 # ---------------------------------------------------------------------------
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_HTML_TAG_RE = re.compile(
+    r"</?(?:a|b|br|button|code|div|em|embed|form|h[1-6]|hr|i|iframe|img|input|li|link|meta|object|ol|p|pre"
+    r"|script|span|strong|style|svg|table|tbody|td|th|thead|tr|u|ul|video)"
+    r"(?:\s+[\w:-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s\"'>]+))*\s*/?>",
+    re.IGNORECASE,
+)
 
 def _sanitize_task(text: str) -> str:
     """Remove HTML tags and ASCII control characters from user input."""

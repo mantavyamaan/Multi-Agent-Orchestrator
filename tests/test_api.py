@@ -8,7 +8,7 @@ from langgraph.checkpoint.memory import MemorySaver
 # Ensure we run in mock mode — must be set before importing src.api
 os.environ.setdefault("AGENT_MODE", "mock")
 
-from src.api import app
+from src.api import _sanitize_task, app
 
 
 @pytest.fixture(scope="module")
@@ -132,3 +132,21 @@ def test_run_end_event_contains_messages(client):
     assert "researcher" in names
     assert "coder" in names
     assert "reviewer" in names
+
+
+# ---------------------------------------------------------------------------
+# Input cleaning
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "Return true if x<5 and y>3 for every row",
+    "Explain what List<String> means in Java",
+    "Prove that a < b and b < c gives a < c",
+])
+def test_cleaning_keeps_comparisons_and_types(text):
+    assert _sanitize_task(text) == text
+
+
+def test_cleaning_removes_html_tags_and_control_characters():
+    dirty = 'Write <b>this</b> <img src="x" onerror="alert(1)">down\x00 <script>now</script>'
+    assert _sanitize_task(dirty) == "Write this down now"

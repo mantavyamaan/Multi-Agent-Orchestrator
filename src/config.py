@@ -6,8 +6,13 @@ Uses pydantic-settings for:
   - No silent acceptance of nonsensical values (e.g. max_steps=0)
 """
 
+from dotenv import load_dotenv
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Settings reads .env by itself, but the provider libraries look for keys such as
+# OPENAI_API_KEY in the process environment, so .env has to be loaded there too.
+load_dotenv()
 
 
 class Settings(BaseSettings):

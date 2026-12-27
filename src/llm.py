@@ -74,7 +74,7 @@ def _get_live_model(model_name: str) -> Any:
     key_map = {
         "openai": "OPENAI_API_KEY",
         "anthropic": "ANTHROPIC_API_KEY",
-        "google_vertexai": "GOOGLE_API_KEY",
+        "google_genai": "GOOGLE_API_KEY",
         "azure_openai": "AZURE_OPENAI_API_KEY",
     }
     required_key = key_map.get(provider)
@@ -84,10 +84,7 @@ def _get_live_model(model_name: str) -> Any:
             f"to be set in the environment or .env file."
         )
 
-    try:
-        from langchain.chat_models import init_chat_model
-    except ImportError:
-        from langchain_community.chat_models import init_chat_model  # type: ignore[no-redef]
+    from langchain.chat_models import init_chat_model
 
     logger.info("Model mode: live | provider=%s model=%s", provider, model_name)
     return init_chat_model(

@@ -83,9 +83,12 @@ document.addEventListener('DOMContentLoaded', () => {
         runs.slice(0, 5).forEach(r => {
             const item = document.createElement('div');
             item.className = 'history-item';
-            item.innerHTML = `
-                <div>${r.task.slice(0, 55)}${r.task.length > 55 ? '…' : ''}</div>
-                <div class="hi-meta">${r.date} · ${r.status}</div>`;
+            const title = document.createElement('div');
+            title.textContent = r.task.slice(0, 55) + (r.task.length > 55 ? '…' : '');
+            const meta = document.createElement('div');
+            meta.className = 'hi-meta';
+            meta.textContent = `${r.date} · ${r.status.replaceAll('_', ' ')}`;
+            item.append(title, meta);
             item.addEventListener('click', () => {
                 taskInput.value = r.task;
                 taskInput.dispatchEvent(new Event('input'));
@@ -113,7 +116,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const icons = { error: '✕', success: '✓', info: 'ℹ' };
         const toast = document.createElement('div');
         toast.className = `toast toast-${type}`;
-        toast.innerHTML = `<span>${icons[type]}</span><span>${message}</span>`;
+        [icons[type], message].forEach(text => {
+            const span = document.createElement('span');
+            span.textContent = text;
+            toast.appendChild(span);
+        });
         toastContainer.appendChild(toast);
         setTimeout(() => {
             toast.classList.add('removing');
@@ -145,6 +152,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function resetAgents() {
         Object.keys(agentCards).forEach(a => setAgentState(a, 'idle'));
+    }
+
+    /* ── Live agent cards ───────────────────────────────────────────────── */
+    // An event arrives when a node is done, so it says who works next, not who works now.
+    let tasksRunning = 0;
+
+    function setWorkers(count) {
+        tasksRunning = count;
+        setAgentState('worker', count ? 'running' : 'done');
+        if (count) agentCards.worker?.querySelector('.agent-status-text')
+            ?.replaceChildren(`Working on ${count} ${count === 1 ? 'task' : 'tasks'}…`);
+    }
+
+    function showProgress(node, update) {
+        const starting = Object.values(update?.tasks || {}).filter(t => t.status === 'running').length;
+        if (node === 'planner') {
+            setAgentState('planner', 'done');
+            setAgentState('scheduler', 'running');
+        } else if (node === 'scheduler') {
+            setAgentState('scheduler', 'done');
+            if (starting) setWorkers(starting);
+        } else if (node === 'worker') {
+            setWorkers(Math.max(0, tasksRunning - 1));
+            if (!tasksRunning) setAgentState('scheduler', 'running');
+        }
     }
 
     /* ── Trace builder ──────────────────────────────────────────────────── */
@@ -297,6 +329,7 @@ document.addEventListener('DOMContentLoaded', () => {
         stepCount = 0;
         stepCounter.textContent = 'Step 0';
         resetAgents();
+        setAgentState('planner', 'running');
 
         runBtn.disabled = true;
         btnLabel.textContent = 'Workflow Running…';
@@ -313,9 +346,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const mockEvents = [
                 { node: 'planner', update: null, delayMs: 800 },
-                { node: 'scheduler',  update: null, delayMs: 400 },
+                { node: 'scheduler',  update: { tasks: { t1: { status: 'running' } } }, delayMs: 400 },
                 { node: 'worker', update: null, delayMs: 1500 },
-                { node: 'scheduler',       update: null, delayMs: 400 },
+                { node: 'scheduler',       update: { tasks: { t2: { status: 'running' } } }, delayMs: 400 },
                 { node: 'worker', update: null, delayMs: 1200 },
                 { node: 'scheduler',    update: null, delayMs: 400 },
                 { 
@@ -356,10 +389,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (data.node === 'END') {
                     finalMeta = data.meta;
                     addNodeToTrace('End', 'node-end');
-                    Object.keys(agentCards).forEach(a => {
-                        const card = agentCards[a];
-                        if (card.classList.contains('running')) setAgentState(a, 'done');
-                    });
                     renderFinalResults(data.update, data.meta);
                     saveToHistory(task, data.meta?.status || 'finished');
                     const ended = data.meta?.status || 'finished';
@@ -378,9 +407,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const label = data.node.charAt(0).toUpperCase() + data.node.slice(1);
                     addNodeToTrace(label, `node-${data.node}`);
 
-                    // Update sidebar agent card
-                    resetAgents();
-                    if (agentCards[data.node]) setAgentState(data.node, 'running');
+                    showProgress(data.node, data.update);
                 }
             }
 

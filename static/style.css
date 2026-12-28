@@ -1,4 +1,7 @@
 /* The look of the portfolio, for apps: black glass, polished metal, white light. */
+/* where the light on a piece of glass is. It stays with that piece, so that moving the mouse restyles nothing inside */
+@property --mx { syntax: '<length-percentage>'; inherits: false; initial-value: 24%; }
+@property --my { syntax: '<length-percentage>'; inherits: false; initial-value: -40px; }
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; min-width: 0; }
 :root {
   color-scheme: dark;
@@ -38,6 +41,7 @@ p { text-wrap: pretty; }
 .foil::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 3; background: radial-gradient(420px circle at var(--mx, 24%) var(--my, -40px), #fff 0, rgba(255, 255, 255, 0.7) 26%, rgba(255, 255, 255, 0.15) 85%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .foil::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(420px circle at var(--mx, 24%) var(--my, -40px), rgba(255, 255, 255, 0.09), transparent 70%); }
+.foil::before, .foil::after { --mx: inherit; --my: inherit; }
 /* words cut from metal: a dark side under a polished face */
 .metal { position: relative; display: block; color: transparent; }
 .metal::before, .metal::after { content: attr(data-t); content: attr(data-t) / ""; position: absolute; inset: -0.2em -0.12em; padding: 0.2em 0.12em; pointer-events: none; }
@@ -66,7 +70,9 @@ span.metal, b.metal { display: inline-block; }
 
 /* ─── THE BENCH: THE SCENE ON THE LEFT, THE WORK ON THE RIGHT ─ */
 .bench { position: relative; }
-.scene { position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; overflow: clip; pointer-events: none; }
+/* the stand is as tall as the bench, so the 3D and the words in front of it come to rest and leave together */
+.stand { position: absolute; inset: 0; pointer-events: none; }
+.scene { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; pointer-events: none; }
 .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 :is(.no-gl, .lite) .scene { background: var(--land) 30% 0 / cover no-repeat; }
 :is(.no-gl, .lite) .scene::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(3, 3, 5, 0.5), rgba(3, 3, 5, 0.78)); }
@@ -128,7 +134,7 @@ textarea::placeholder, .line::placeholder { color: #81838f; } :is(textarea, .lin
 
 /* bars, lists, notes */
 .bars { display: grid; gap: 14px; margin-top: 14px; } .bars > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; font-size: 0.95rem; } .bars span { font-weight: 550; } .bars b { font-weight: 650; }
-.rod { grid-column: 1 / -1; height: 8px; border-radius: 8px; background: #000; box-shadow: inset 0 1px 3px #000, inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 0 rgba(255, 255, 255, 0.12); overflow: hidden; } .rod i { display: block; height: 100%; width: var(--w, 0%); border-radius: inherit; background: linear-gradient(180deg, #fff, #a4a7b4 55%, #dfe1e9); transition: width 0.9s var(--glide); }
+.rod { grid-column: 1 / -1; height: 8px; border-radius: 8px; background: #000; box-shadow: inset 0 1px 3px #000, inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 0 rgba(255, 255, 255, 0.12); overflow: hidden; } .rod i { display: block; height: 100%; width: var(--w, 0%); border-radius: inherit; background: linear-gradient(180deg, #fff, #a4a7b4 55%, #dfe1e9); }
 .note { position: relative; padding: 13px 17px 14px; border-radius: 15px; font-size: 0.95rem; line-height: 1.45; color: var(--muted); border: 1px solid var(--line); background: rgba(8, 8, 12, 0.92); } .note b { color: #fff; font-weight: 620; }
 .note.loud { background: var(--steel); color: #1a1b20; border-color: #fff; } .note.loud b { color: #000; } .note.warn { background: var(--hatch), #050508; background-blend-mode: soft-light; border: 2px solid #fff; color: #fff; }
 .card .note { margin-top: 14px; }
@@ -152,7 +158,7 @@ tbody th { font-weight: 600; } td { color: var(--muted); } td:last-child { color
 
 /* ─── HOW IT WORKS ─────────────────────────────────────────── */
 .below { position: relative; background: var(--bg); }
-.ground { position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; background: var(--land) 62% 30% / cover no-repeat; opacity: 0.55; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, #000 34%, #000 72%, transparent); mask-image: linear-gradient(transparent, #000 34%, #000 72%, transparent); }
+.ground { position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; background: linear-gradient(#030305, rgb(3 3 5 / 0.45) 34%, rgb(3 3 5 / 0.45) 72%, #030305), var(--land) 62% 30% / cover no-repeat; pointer-events: none; }
 #how { position: relative; padding-block: clamp(70px, 8vw, 118px); } #how::before { content: ''; position: absolute; inset: 0 0 auto; height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28) 20% 80%, transparent); }
 #how h2.big { font-size: clamp(2.1rem, 4.6vw, 3.9rem); font-weight: 660; letter-spacing: -0.05em; } .sub { color: var(--muted); font-size: 1.12rem; max-width: 46em; margin-top: 20px; }
 .steps4 { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 22px; margin-top: 46px; } .steps4 article { padding: 24px 24px 28px; } .steps4 article > * { position: relative; z-index: 4; } .steps4 svg { width: 100%; height: auto; overflow: visible; margin-bottom: 18px; } .steps4 h3 { font-size: 1.24rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.03em; } .steps4 p { color: var(--muted); font-size: 0.97rem; margin-top: 10px; }
@@ -160,6 +166,8 @@ tbody th { font-weight: 600; } td { color: var(--muted); } td:last-child { color
 .run { margin-top: 30px; padding: 28px 32px 30px; } .run > * { position: relative; z-index: 4; } .run h3 { font-size: 1.6rem; font-weight: 650; letter-spacing: -0.035em; } .run p { color: var(--muted); margin: 8px 0 16px; }
 .wait { opacity: 0; transform: perspective(1500px) translate3d(0, 60px, -90px) rotateX(22deg); }
 .wait.in { opacity: 1; transform: none; transition: opacity 0.5s var(--d, 0ms), transform 0.95s var(--glide) var(--d, 0ms); }
+/* what will swing up gets a layer of its own while it is still below the screen, so that nothing has to be painted on the way in */
+@media (prefers-reduced-motion: no-preference) { .near { will-change: transform; } .near:not(.in) { will-change: transform, opacity; opacity: 0.001; } }
 
 footer { border-top: 1px solid var(--line); padding-block: 44px 48px; color: var(--quiet); background: var(--bg); position: relative; }
 footer .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr); gap: 30px 50px; align-items: start; }
@@ -179,22 +187,24 @@ dialog { margin: auto; border: 0; color: var(--text); padding: 24px 26px 26px; w
 .box::before { content: ''; position: absolute; inset: 6px 2px 2px; pointer-events: none; opacity: 0.55; --c: rgba(255, 255, 255, 0.75); --w: 22px; background: linear-gradient(var(--c) 0 0) 0 0 / var(--w) 1px, linear-gradient(var(--c) 0 0) 0 0 / 1px var(--w), linear-gradient(var(--c) 0 0) 100% 0 / var(--w) 1px, linear-gradient(var(--c) 0 0) 100% 0 / 1px var(--w), linear-gradient(var(--c) 0 0) 0 100% / var(--w) 1px, linear-gradient(var(--c) 0 0) 0 100% / 1px var(--w), linear-gradient(var(--c) 0 0) 100% 100% / var(--w) 1px, linear-gradient(var(--c) 0 0) 100% 100% / 1px var(--w); background-repeat: no-repeat; }
 .box::after { content: ''; position: absolute; left: 2px; top: 22%; bottom: 22%; width: 11px; pointer-events: none; opacity: 0.5; background: repeating-linear-gradient(rgba(255, 255, 255, 0.8) 0 1px, transparent 1px 50px) 0 0 / 11px 100% no-repeat, repeating-linear-gradient(rgba(255, 255, 255, 0.45) 0 1px, transparent 1px 10px) 0 0 / 5px 100% no-repeat; -webkit-mask: linear-gradient(transparent, #000 18% 82%, transparent); mask: linear-gradient(transparent, #000 18% 82%, transparent); }
 /* the polished key slides from tab to tab */
-.seg[role="tablist"]::before { content: ''; position: absolute; z-index: 0; top: 5px; bottom: 8px; left: calc(5px + var(--i, 0) * ((100% - 10px - (var(--n, 4) - 1) * 4px) / var(--n, 4) + 4px)); width: calc((100% - 10px - (var(--n, 4) - 1) * 4px) / var(--n, 4)); border-radius: 11px; background: linear-gradient(100deg, transparent 42%, rgba(255, 255, 255, 0.9) 50%, transparent 58%) 0 0 / 260% 100%, var(--steel); box-shadow: inset 0 1px 0 #fff, 0 2px 0 #8b8e9a, 0 4px 0 #4b4d57, 0 0 34px -8px rgba(255, 255, 255, 0.6); transition: left 0.45s var(--glide), background-position 0.9s var(--glide); background-position: calc(var(--i, 0) * 60%) 0, 0 0; }
+.seg[role="tablist"]::before { content: ''; position: absolute; z-index: 0; top: 5px; bottom: 8px; left: 5px; transform: translateX(calc(var(--i, 0) * (100% + 4px))); width: calc((100% - 10px - (var(--n, 4) - 1) * 4px) / var(--n, 4)); border-radius: 11px; background: linear-gradient(100deg, transparent 42%, rgba(255, 255, 255, 0.9) 50%, transparent 58%) 0 0 / 260% 100%, var(--steel); box-shadow: inset 0 1px 0 #fff, 0 2px 0 #8b8e9a, 0 4px 0 #4b4d57, 0 0 34px -8px rgba(255, 255, 255, 0.6); transition: transform 0.45s var(--glide), background-position 0.9s var(--glide); background-position: calc(var(--i, 0) * 60%) 0, 0 0; }
 .seg[role="tablist"] > button { position: relative; z-index: 1; } .seg[role="tablist"] > [aria-selected="true"], .seg[role="tablist"] > [aria-selected="true"]:hover { background: none; box-shadow: none; }
 /* numbers: a sweep of light when one changes, and a bar where it is a share of something */
 .fact { position: relative; overflow: hidden; } .fact > * { position: relative; }
-.fact::before { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 34%, rgba(255, 255, 255, 0.55) 50%, transparent 66%) no-repeat -160% 0 / 60% 100%; opacity: 0.8; } .fact.hit::before { animation: sweep 0.9s var(--glide); } @keyframes sweep { from { background-position: -160% 0; } to { background-position: 260% 0; } }
+.fact::before { content: ''; position: absolute; inset: 0 40% 0 0; transform: translateX(-106.67%); background: linear-gradient(105deg, transparent 34%, rgba(255, 255, 255, 0.55) 50%, transparent 66%); opacity: 0.8; } .fact.hit::before { animation: sweep 0.9s var(--glide); } .fact.hit2::before { animation: sweep2 0.9s var(--glide); }
+/* each of these comes twice: going from one name to the other starts it anew */
+@keyframes sweep { to { transform: translateX(173.33%); } } @keyframes sweep2 { to { transform: translateX(173.33%); } }
 .fact::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 6px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff, #cfd2dc) 0 0 / calc(var(--w, 0) * 100%) 100% no-repeat, rgba(255, 255, 255, 0.14); box-shadow: 0 0 10px rgba(255, 255, 255, calc(var(--w, 0) * 0.5)); transition: background-size 0.9s var(--glide), box-shadow 0.9s; }
-.verdict.new { animation: rise 0.5s var(--glide); } @keyframes rise { from { opacity: 0; filter: blur(5px); transform: translateY(7px); } }
+.verdict.new { animation: rise 0.5s var(--glide); } .verdict.new2 { animation: rise2 0.5s var(--glide); } @keyframes rise { from { opacity: 0; filter: blur(5px); transform: translateY(7px); } } @keyframes rise2 { from { opacity: 0; filter: blur(5px); transform: translateY(7px); } }
 .pane:not([hidden]) > * { animation: enter 0.55s var(--glide) backwards; } .pane:not([hidden]) > :nth-child(2) { animation-delay: 0.05s; } .pane:not([hidden]) > :nth-child(3) { animation-delay: 0.1s; } .pane:not([hidden]) > :nth-child(n + 4) { animation-delay: 0.14s; } @keyframes enter { from { opacity: 0; transform: translateY(16px); } }
 /* cards: marks cut into the corners, and a fine rule under each heading */
 .card::after { background: radial-gradient(420px circle at var(--mx, 24%) var(--my, -40px), rgba(255, 255, 255, 0.09), transparent 70%), linear-gradient(rgba(255, 255, 255, 0.6) 0 0) 10px 10px / 9px 1px, linear-gradient(rgba(255, 255, 255, 0.6) 0 0) 10px 10px / 1px 9px, linear-gradient(rgba(255, 255, 255, 0.6) 0 0) calc(100% - 10px) 10px / 9px 1px, linear-gradient(rgba(255, 255, 255, 0.6) 0 0) calc(100% - 10px) 10px / 1px 9px, linear-gradient(rgba(255, 255, 255, 0.35) 0 0) 10px calc(100% - 10px) / 9px 1px, linear-gradient(rgba(255, 255, 255, 0.35) 0 0) 10px calc(100% - 10px) / 1px 9px, linear-gradient(rgba(255, 255, 255, 0.35) 0 0) calc(100% - 10px) calc(100% - 10px) / 9px 1px, linear-gradient(rgba(255, 255, 255, 0.35) 0 0) calc(100% - 10px) calc(100% - 10px) / 1px 9px; background-repeat: no-repeat; }
-.btn.solid { position: relative; overflow: hidden; } .btn.solid::before { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 36%, rgba(255, 255, 255, 0.95) 50%, transparent 64%) no-repeat -160% 0 / 60% 100%; } .btn.solid:hover::before { animation: sweep 0.9s var(--glide); } .btn.solid > * { position: relative; }
+.btn.solid { position: relative; overflow: hidden; } .btn.solid::before { content: ''; position: absolute; inset: 0 40% 0 0; transform: translateX(-106.67%); background: linear-gradient(105deg, transparent 36%, rgba(255, 255, 255, 0.95) 50%, transparent 64%); } .btn.solid:hover::before { animation: sweep 0.9s var(--glide); } .btn.solid > * { position: relative; }
 /* the four drawings: cut from several layers of light, with a pulse that runs along the lines */
 .steps4 article { transform-style: preserve-3d; } .art { position: relative; margin-bottom: 18px; perspective: 700px; } .art .deck { position: relative; transform-style: preserve-3d; transform: rotateX(calc(16deg - var(--ty, 0) * 14deg)) rotateY(calc(-15deg + var(--tx, 0) * 22deg)); transition: transform 0.5s var(--glide); } .steps4 .art svg { margin: 0; }
 .art .under { position: absolute; inset: 0; opacity: 0.3; transform: translateZ(-16px); } .art .under + .under { opacity: 0.15; transform: translateZ(-32px); } .art .under :is(.solid-l, .dim-l) { fill: none; stroke: rgba(255, 255, 255, 0.7); }
 .art::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: -10px; height: 22px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.24), transparent); }
-.pulse { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; opacity: 0.95; stroke-dasharray: 0.09 1.2; animation: pulse 3.4s linear infinite paused; } .steps4 svg .pulse { vector-effect: none; } .live .pulse { animation-play-state: running; } @keyframes pulse { from { stroke-dashoffset: 0.09; } to { stroke-dashoffset: -1.2; } }
+.pulse { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; opacity: 0.95; stroke-dasharray: 0.09 1.2; animation: pulse 3.4s linear infinite paused; } .steps4 svg .pulse { vector-effect: none; } .live .pulse { animation-play-state: running; } .moving .live .pulse { animation-play-state: paused; } @keyframes pulse { from { stroke-dashoffset: 0.09; } to { stroke-dashoffset: -1.2; } }
 
 /* ─── ROOM ─────────────────────────────────────────────────── */
 @media (min-width: 1021px) {
